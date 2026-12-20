@@ -9,7 +9,10 @@ from domain.ports.outbound.repositories import (
     IPortfolioRepository,
     ITradeRepository,
 )
-from domain.services.market_data import normalize_provider
+from domain.services.market_data import (
+    SUPPORTED_MARKET_DATA_PROVIDERS,
+    normalize_provider,
+)
 from domain.value_objects.money import QUANTITY_SCALE, AssetClass, Currency, TradeType
 
 TradeRepository = AssetRepository = PortfolioRepository = None
@@ -56,7 +59,17 @@ class TradeInteractor(ITradeUseCase):
         self.portfolio_repo = portfolio_repo or PortfolioRepository(session)
         self.market_data = market_data or _LegacyMarketDataGateway()
 
-    async def _get_asset_metadata(self, ticker: str, currency: Currency, provider: str):
+    async def _get_asset_metadata(
+        self,
+        ticker: str,
+        currency: Currency,
+        provider: str,
+        user_id: UUID | None = None,
+    ):
+        if normalize_provider(provider) == "custom":
+            return await self.market_data.get_asset_metadata(
+                ticker, currency, provider, user_id=user_id
+            )
         return await self.market_data.get_asset_metadata(ticker, currency, provider)
 
     async def _resolve_asset(
@@ -65,6 +78,7 @@ class TradeInteractor(ITradeUseCase):
         currency: Currency,
         asset_class: AssetClass | None,
         market_data_provider: str,
+        user_id: UUID | None = None,
     ) -> Asset | None:
         asset = await self.asset_repo.get_by_ticker(ticker)
         if not asset:
@@ -80,7 +94,7 @@ class TradeInteractor(ITradeUseCase):
                 await self.asset_repo.add(asset)
             else:
                 metadata = await self._get_asset_metadata(
-                    ticker, currency, market_data_provider
+                    ticker, currency, market_data_provider, user_id
                 )
                 if not metadata:
                     raise ValueError(f"Cannot find asset metadata for {ticker}")
@@ -93,7 +107,7 @@ class TradeInteractor(ITradeUseCase):
         elif asset.asset_class != AssetClass.CASH:
             effective_provider = market_data_provider or asset.market_data_provider
             metadata = await self._get_asset_metadata(
-                ticker, currency, effective_provider
+                ticker, currency, effective_provider, user_id
             )
             selected_provider = normalize_provider(effective_provider)
             if metadata and (
@@ -121,6 +135,7 @@ class TradeInteractor(ITradeUseCase):
             request.trade_currency,
             request.asset_class,
             request.market_data_provider,
+            portfolio.user_id,
         )
 
         trade = Trade(
@@ -207,11 +222,16 @@ class TradeInteractor(ITradeUseCase):
         if not trade:
             raise ValueError(f"Trade {trade_id} not found")
 
+        portfolio = await self.portfolio_repo.get_by_id(request.portfolio_id)
+        if not portfolio:
+            raise ValueError(f"Portfolio {request.portfolio_id} not found")
+
         asset = await self._resolve_asset(
             request.ticker,
             request.trade_currency,
             request.asset_class,
             request.market_data_provider,
+            portfolio.user_id,
         )
 
         updated_trade = replace(
@@ -228,6 +248,38 @@ class TradeInteractor(ITradeUseCase):
         )
 
         await self.trade_repo.update(updated_trade)
+
+    async def update_market_data_provider(
+        self, trade_ids: list[UUID], provider: str, user_id: UUID
+    ) -> list[str]:
+        if not trade_ids:
+            raise ValueError("No trade IDs provided")
+        if len(set(trade_ids)) != len(trade_ids):
+            raise ValueError("Duplicate trade IDs are not allowed")
+
+        selected_provider = provider.strip().lower()
+        if selected_provider not in SUPPORTED_MARKET_DATA_PROVIDERS:
+            raise ValueError("Unsupported market-data provider")
+
+        selected_trades: list[Trade] = []
+        for trade_id in trade_ids:
+            trade = await self.trade_repo.get_by_id(trade_id)
+            if not trade:
+                raise ValueError(f"Trade {trade_id} not found")
+
+            portfolio = await self.portfolio_repo.get_by_id(trade.portfolio_id)
+            if not portfolio:
+                raise ValueError(f"Portfolio {trade.portfolio_id} not found")
+            if portfolio.user_id != user_id:
+                raise PermissionError("Access denied")
+            selected_trades.append(trade)
+
+        for trade in selected_trades:
+            await self.trade_repo.update(
+                replace(trade, market_data_provider=selected_provider)
+            )
+
+        return [trade.ticker for trade in selected_trades]
 
     async def delete_trade(self, trade_id: UUID) -> None:
         trade = await self.trade_repo.get_by_id(trade_id)
