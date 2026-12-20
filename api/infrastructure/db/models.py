@@ -10,3 +10,6 @@ from infrastructure.db.postgres.benchmarks.dbes import BenchmarkModel
 from infrastructure.db.postgres.goals.dbes import GoalModel
 from infrastructure.db.postgres.csv_import_profiles.dbes import CsvImportProfileModel
 from infrastructure.db.postgres.eoy_wraps.dbes import EoyWrapModel
+from infrastructure.db.postgres.custom_market_data.dbes import (
+    CustomMarketDataConfigModel,
+)
