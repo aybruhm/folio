@@ -16,7 +16,34 @@ export type MarketDataProvider =
     | "tiingo"
     | "ngnmarket"
     | "ngxpulse"
-    | "tradingview";
+    | "tradingview"
+    | "custom";
+
+export interface CustomMarketDataConfig {
+    base_url: string;
+    history_path: string;
+    latest_path: string;
+    symbols_path: string;
+    history_symbol_param: string;
+    latest_symbol_param: string;
+    from_param: string;
+    to_param: string;
+    limit_param: string;
+    offset_param: string;
+    history_data_path: string;
+    latest_data_path: string;
+    symbols_data_path: string;
+    history_symbol_field: string;
+    history_date_field: string;
+    history_price_field: string;
+    latest_symbol_field: string;
+    latest_date_field: string;
+    latest_price_field: string;
+    symbols_symbol_field: string;
+    symbols_name_field: string;
+    symbols_asset_type_field: string;
+    page_size: number;
+}
 
 export interface CreateTradeRequest {
     portfolio_id: string;
@@ -38,6 +65,11 @@ export type BulkTradeRow = Omit<CreateTradeRequest, "portfolio_id">;
 export interface BulkCreateTradeRequest {
     portfolio_id: string;
     trades: BulkTradeRow[];
+}
+
+export interface BulkUpdateMarketDataProviderRequest {
+    trade_ids: string[];
+    market_data_provider: MarketDataProvider;
 }
 
 export interface ListTradesQuery {

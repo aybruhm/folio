@@ -41,6 +41,7 @@ export const MARKET_DATA_PROVIDERS = [
   { label: 'NGNMarket', value: 'ngnmarket' },
   { label: 'NGXPulse', value: 'ngxpulse' },
   { label: 'TradingView', value: 'tradingview' },
+  { label: 'Custom market data', value: 'custom' },
 ];
 
 let nextKey = 1;
