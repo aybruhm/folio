@@ -5,6 +5,13 @@ import { jwtVerify } from "jose";
 
 const PUBLIC_ROUTES = ["/login", "/register"];
 
+function isPublicRoute(pathname: string): boolean {
+    return (
+        PUBLIC_ROUTES.some((route) => pathname.startsWith(route)) ||
+        /^\/wrap\/[A-Za-z0-9_-]{40,100}$/.test(pathname)
+    );
+}
+
 /**
  * Internal URL of the FastAPI backend.
  * In Docker Compose the api service is reachable at http://api:8000.
@@ -210,12 +217,13 @@ export const handle: Handle = async ({ event, resolve }) => {
         }
     }
 
-    const isPublic = PUBLIC_ROUTES.some((r) =>
+    const isAuthRoute = PUBLIC_ROUTES.some((r) =>
         event.url.pathname.startsWith(r),
     );
+    const isPublic = isPublicRoute(event.url.pathname);
 
     // Authenticated users on public/auth routes should be redirected to the home page
-    if (isPublic && event.locals.user) {
+    if (isAuthRoute && event.locals.user) {
         console.log("[hooks] Auth user on public route — redirecting to /");
         throw redirect(302, "/");
     }
