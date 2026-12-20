@@ -16,7 +16,13 @@ api/venv/
 api/env/
 
 # Docs
-docs/
+docs/*
+!docs/
+!docs/installation.md
+!docs/market-data.md
+!docs/maintenance.md
+!docs/development.md
+!docs/features.md
 
 # Web
 web/.env.local
