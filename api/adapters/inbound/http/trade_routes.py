@@ -1,6 +1,7 @@
 import json
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
@@ -8,8 +9,8 @@ from pydantic import BaseModel, Field
 
 from adapters.inbound.http.dependencies import (
     get_csv_import_service,
-    get_trade_service,
     get_current_user,
+    get_trade_service,
     invalidate_benchmark_cache,
 )
 from application.trades.csv_import_interactor import CsvImportInteractor
@@ -51,6 +52,13 @@ class BulkTradeBody(BaseModel):
 
 class BulkDeleteRequest(BaseModel):
     trade_ids: list[UUID]
+
+
+class BulkUpdateMarketDataProviderRequest(BaseModel):
+    trade_ids: list[UUID] = Field(min_length=1, max_length=500)
+    market_data_provider: Literal[
+        "yfinance", "tiingo", "ngnmarket", "ngxpulse", "tradingview", "custom"
+    ]
 
 
 def _body_to_request(body: TradeBody) -> CreateTradeRequest:
@@ -179,6 +187,28 @@ async def update_trade(
         return await service.update(trade_id, _body_to_request(body))
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.patch(
+    "/bulk/market-data-provider",
+    dependencies=[Depends(invalidate_benchmark_cache)],
+)
+async def update_market_data_provider_bulk(
+    body: BulkUpdateMarketDataProviderRequest,
+    current_user: User = Depends(get_current_user),
+    service: TradeService = Depends(get_trade_service),
+):
+    try:
+        updated = await service.update_market_data_provider(
+            body.trade_ids, body.market_data_provider, current_user.id
+        )
+        return {"updated": updated}
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
