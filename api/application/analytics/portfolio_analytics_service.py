@@ -46,7 +46,9 @@ class PortfolioAnalyticsUnitOfWork(Protocol):
     session: object
     portfolio_interactor: PortfolioInteractor
 
-    def analytics_interactor(self, currency: Currency) -> AnalyticsInteractor: ...
+    def analytics_interactor(
+        self, currency: Currency, user_id: UUID
+    ) -> AnalyticsInteractor: ...
 
     async def __aenter__(self) -> "PortfolioAnalyticsUnitOfWork": ...
 
@@ -73,7 +75,9 @@ class PortfolioAnalyticsService:
                 portfolio_id,
                 timeframe,
                 base_currency,
-                lambda _, currency: unit_of_work.analytics_interactor(currency),
+                lambda _, currency: unit_of_work.analytics_interactor(
+                    currency, user_id
+                ),
             )
 
     async def get_holdings(
@@ -87,7 +91,7 @@ class PortfolioAnalyticsService:
             )
             currency = in_currency or base_currency
             holdings = await unit_of_work.analytics_interactor(
-                base_currency
+                base_currency, user_id
             ).get_holdings(portfolio_id, currency)
 
             data = [
@@ -121,7 +125,7 @@ class PortfolioAnalyticsService:
         async with self.unit_of_work_factory() as unit_of_work:
             await self._owned_portfolio(unit_of_work, portfolio_id, user_id)
             performance = await unit_of_work.analytics_interactor(
-                Currency.USD
+                Currency.USD, user_id
             ).calculate_performance(portfolio_id)
             return {
                 "portfolio_id": str(portfolio_id),
@@ -138,7 +142,7 @@ class PortfolioAnalyticsService:
         async with self.unit_of_work_factory() as unit_of_work:
             await self._owned_portfolio(unit_of_work, portfolio_id, user_id)
             allocation = await unit_of_work.analytics_interactor(
-                Currency.USD
+                Currency.USD, user_id
             ).get_allocation(portfolio_id, group_by)
             return {
                 "portfolio_id": str(portfolio_id),
@@ -173,7 +177,9 @@ class PortfolioAnalyticsService:
                     UUID(portfolio["id"]),
                     timeframe,
                     base_currency,
-                    lambda _, currency: unit_of_work.analytics_interactor(currency),
+                    lambda _, currency: unit_of_work.analytics_interactor(
+                        currency, user_id
+                    ),
                 )
                 if in_currency and base_currency != in_currency:
                     factor = await fetch_fx_factor(
@@ -200,7 +206,9 @@ class PortfolioAnalyticsService:
                     UUID(portfolio["id"]),
                     timeframe,
                     base_currency,
-                    lambda _, currency: unit_of_work.analytics_interactor(currency),
+                    lambda _, currency: unit_of_work.analytics_interactor(
+                        currency, user_id
+                    ),
                 )
                 if base_currency != display_currency:
                     factor = await fetch_fx_factor(
@@ -311,7 +319,7 @@ class PortfolioAnalyticsService:
             first_trades = []
             for portfolio in portfolios:
                 interactor = unit_of_work.analytics_interactor(
-                    Currency(portfolio["base_currency"])
+                    Currency(portfolio["base_currency"]), user_id
                 )
                 interactors[portfolio["id"]] = interactor
                 first = await interactor.get_first_trade_date(UUID(portfolio["id"]))
