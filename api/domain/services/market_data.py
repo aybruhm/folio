@@ -1,5 +1,5 @@
 SUPPORTED_MARKET_DATA_PROVIDERS = frozenset(
-    {"yfinance", "tiingo", "ngnmarket", "ngxpulse", "tradingview"}
+    {"yfinance", "tiingo", "ngnmarket", "ngxpulse", "tradingview", "custom"}
 )
 
 
