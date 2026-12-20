@@ -1,4 +1,4 @@
-.PHONY: help setup up up-core down logs clean test lint format
+.PHONY: help setup up up-core down down-core logs clean test lint format
 PROD_COMPOSE = docker compose -f docker-compose.prod.yml
 RAILWAY_COMPOSE = docker compose -f docker-compose.railway.yml
 
@@ -10,6 +10,7 @@ help:
 	@echo "  make up             Start all services (Docker Compose)"
 	@echo "  make up-core        Start core services (API, DB) without dependencies"
 	@echo "  make down           Stop all services"
+	@echo "  make down-core      Stop core services (API, DB) without dependencies"
 	@echo "  make restart        Restart all services"
 	@echo "  make logs           View logs from all services"
 	@echo "  make logs-api       View API service logs"
@@ -110,6 +111,11 @@ up-core:
 down:
 	@echo "Stopping services..."
 	@docker compose down
+	@echo "✓ Services stopped"
+
+down-core:
+	@echo "Stopping services..."
+	@docker compose --profile core down
 	@echo "✓ Services stopped"
 
 restart:
