@@ -4,6 +4,9 @@ from infrastructure.db.postgres.engine import async_session
 from infrastructure.db.postgres.assets.dao import AssetRepository
 from infrastructure.db.postgres.portfolios.dao import PortfolioRepository
 from infrastructure.db.postgres.trades.dao import TradeRepository
+from infrastructure.db.postgres.custom_market_data.dao import (
+    CustomMarketDataConfigRepository,
+)
 from infrastructure.market_data.trade_gateway import TradeMarketDataGateway
 
 
@@ -14,7 +17,7 @@ class TradeUnitOfWork:
             TradeRepository(self.session),
             AssetRepository(self.session),
             PortfolioRepository(self.session),
-            TradeMarketDataGateway(),
+            TradeMarketDataGateway(CustomMarketDataConfigRepository(self.session)),
         )
         self.portfolio_interactor = PortfolioInteractor(
             PortfolioRepository(self.session)
