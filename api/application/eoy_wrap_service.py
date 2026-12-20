@@ -40,7 +40,7 @@ class EoyWrapUnitOfWork(Protocol):
     portfolio_interactor: object
     wrap_repo: object
 
-    def analytics_interactor(self, currency: Currency): ...
+    def analytics_interactor(self, currency: Currency, user_id: UUID): ...
 
     async def __aenter__(self) -> "EoyWrapUnitOfWork": ...
 
@@ -144,7 +144,9 @@ class EoyWrapService:
         for portfolio in portfolios:
             portfolio_id = UUID(portfolio["id"])
             portfolio_currency = Currency(portfolio.get("base_currency", "USD"))
-            interactor = unit_of_work.analytics_interactor(portfolio_currency)
+            interactor = unit_of_work.analytics_interactor(
+                portfolio_currency, user_id
+            )
             trades = await self._all_trades(interactor.trade_repo, portfolio_id)
             trades.sort(key=self._trade_order)
             portfolio_data.append(

@@ -1,7 +1,7 @@
 import hashlib
 from datetime import date, datetime
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -106,7 +106,9 @@ class FakeUnitOfWork:
             }
         ]
 
-    def analytics_interactor(self, currency):
+    def analytics_interactor(
+        self, currency: Currency, user_id: UUID | None = None
+    ):
         return FakeAnalyticsInteractor(self.trade_repo, self.asset_repo)
 
 
@@ -234,9 +236,14 @@ async def test_year_start_buy_is_a_flow_after_prior_year_closing_value():
     unit_of_work = FakeUnitOfWork(
         portfolio_id, trade_repo, FakeAssetRepository(asset), wrap_repo
     )
-    unit_of_work.analytics_interactor = lambda currency: BoundaryAnalyticsInteractor(
-        trade_repo, FakeAssetRepository(asset)
-    )
+    def boundary_interactor(
+        currency: Currency, user_id: UUID | None = None
+    ) -> BoundaryAnalyticsInteractor:
+        return BoundaryAnalyticsInteractor(
+            trade_repo, FakeAssetRepository(asset)
+        )
+
+    unit_of_work.analytics_interactor = boundary_interactor
     service = EoyWrapService(
         lambda: unit_of_work,
         FakeBenchmarkGateway(),
@@ -354,9 +361,14 @@ async def test_sell_fee_is_not_treated_as_cash_withdrawal():
     unit_of_work = FakeUnitOfWork(
         portfolio_id, trade_repo, asset_repo, FakeWrapRepository()
     )
-    unit_of_work.analytics_interactor = lambda currency: SellFeeAnalyticsInteractor(
-        trade_repo, asset_repo
-    )
+    def sell_fee_interactor(
+        currency: Currency, user_id: UUID | None = None
+    ) -> SellFeeAnalyticsInteractor:
+        return SellFeeAnalyticsInteractor(
+            trade_repo, asset_repo
+        )
+
+    unit_of_work.analytics_interactor = sell_fee_interactor
     service = EoyWrapService(
         lambda: unit_of_work,
         FakeBenchmarkGateway(),
