@@ -225,7 +225,21 @@ def _build_trades(
         _t(ticker, "sell", d, qty)
 
     def div(ticker, d, qty, amt):
-        _t(ticker, "dividend", d, qty, fee_dollars=amt)
+        trades.append(
+            dict(
+                id=uuid4(),
+                portfolio_id=portfolio_id,
+                asset_id=asset_map[ticker],
+                ticker=ticker,
+                trade_type="dividend",
+                trade_date=datetime(d.year, d.month, d.day, 9, 30),
+                quantity=round(qty * QUANTITY_SCALE),
+                price=round(amt * 100),
+                trade_currency="USD",
+                fees=0,
+                source="manual",
+            )
+        )
 
     def deposit(ticker, d, amount_dollars):
         # Cash: quantity = dollar amount (each "share" = $1.00)
