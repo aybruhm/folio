@@ -1,11 +1,15 @@
 <script lang="ts">
+    import { onMount } from "svelte";
     import Input from "./Input.svelte";
     import Select from "./Select.svelte";
     import Button from "./Button.svelte";
     import { CURRENCIES } from "#lib/constants/currencies.js";
     import { formatCurrency } from "#lib/utils/format.js";
     import { api } from "#lib/api/client.js";
-    import { AssetController } from "#lib/api/controllers/index.js";
+    import {
+        AssetController,
+        CustomMarketDataController,
+    } from "#lib/api/controllers/index.js";
 
 
     export let trade: {
@@ -22,7 +26,8 @@
             | "tiingo"
             | "ngnmarket"
             | "ngxpulse"
-            | "tradingview";
+            | "tradingview"
+            | "custom";
     } = {
         ticker: "",
         trade_type: "buy",
@@ -51,6 +56,7 @@
         { label: "NGNMarket", value: "ngnmarket" },
         { label: "NGXPulse", value: "ngxpulse" },
         { label: "TradingView", value: "tradingview" },
+        { label: "Custom market data", value: "custom" },
     ];
 
     const assetClasses = [
@@ -73,6 +79,25 @@
     let validationMessage = "";
 
     const assetController = new AssetController(api.getInstance());
+    const customMarketDataController = new CustomMarketDataController(
+        api.getInstance(),
+    );
+    let customMarketDataConfigStatus:
+        | "loading"
+        | "configured"
+        | "missing"
+        | "error" = "loading";
+
+    onMount(async () => {
+        try {
+            const config = await customMarketDataController.getConfig();
+            customMarketDataConfigStatus = config.base_url.trim()
+                ? "configured"
+                : "missing";
+        } catch {
+            customMarketDataConfigStatus = "error";
+        }
+    });
 
     $: if (!trade.market_data_provider) {
         trade.market_data_provider = "yfinance";
@@ -204,6 +229,26 @@
             options={marketDataProviders}
             required
         />
+        {#if trade.market_data_provider === "custom" &&
+        customMarketDataConfigStatus === "missing"}
+            <a
+                href="/settings/market-data"
+                class="col-span-2 text-xs text-muted-foreground underline underline-offset-2"
+            >
+                Configure your custom market-data API
+            </a>
+        {:else if trade.market_data_provider === "custom" &&
+        customMarketDataConfigStatus === "error"}
+            <p class="col-span-2 text-xs text-muted-foreground">
+                Could not check your custom market-data settings.
+                <a
+                    href="/settings/market-data"
+                    class="underline underline-offset-2"
+                >
+                    Open settings
+                </a>
+            </p>
+        {/if}
     </div>
 
     <Input
