@@ -104,6 +104,7 @@ class TradeRepository(ITradeRepository):
             model.trade_currency = trade.trade_currency.value
             model.fees = trade.fees
             model.notes = trade.notes
+            model.market_data_provider = trade.market_data_provider
             await self.session.flush()
 
     async def delete(self, trade_id: UUID) -> None:
