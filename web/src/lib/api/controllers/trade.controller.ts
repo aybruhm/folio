@@ -4,6 +4,8 @@ import type {
     CreateTradeRequest,
     BulkCreateTradeRequest,
     BulkCreateTradeResponse,
+    BulkUpdateMarketDataProviderRequest,
+    BulkUpdateMarketDataProviderResponse,
     ListTradesQuery,
     ListTradesResponse,
     ValidateCsvResponse,
@@ -59,6 +61,16 @@ export class TradeController {
 
     async deleteBulkTrades(tradeIds: string[]): Promise<void> {
         await this.client.post("/trades/bulk/delete", { trade_ids: tradeIds });
+    }
+
+    async updateBulkMarketDataProvider(
+        data: BulkUpdateMarketDataProviderRequest,
+    ): Promise<BulkUpdateMarketDataProviderResponse> {
+        const response = await this.client.patch(
+            "/trades/bulk/market-data-provider",
+            data,
+        );
+        return response.data;
     }
 
     async validateCsv(

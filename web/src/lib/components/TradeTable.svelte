@@ -29,7 +29,6 @@
 
     let sortKey: string | null = null;
     let sortDesc = false;
-    let selectAll = false;
 
     function handleSort(key: string) {
         if (sortKey === key) {
@@ -45,14 +44,14 @@
         });
     }
 
-    function toggleSelectAll() {
-        if (selectAll) {
-            selectedIds.clear();
+    function toggleSelectAll(event: Event): void {
+        const checked = (event.currentTarget as HTMLInputElement).checked;
+        if (checked) {
             trades.forEach((t) => selectedIds.add(t.id));
         } else {
-            selectedIds.clear();
+            trades.forEach((t) => selectedIds.delete(t.id));
         }
-        selectedIds = selectedIds;
+        selectedIds = new Set(selectedIds);
     }
 
     function toggleSelect(tradeId: string) {
@@ -61,9 +60,7 @@
         } else {
             selectedIds.add(tradeId);
         }
-        selectedIds = selectedIds;
-        selectAll =
-            trades.length > 0 && trades.every((t) => selectedIds.has(t.id));
+        selectedIds = new Set(selectedIds);
     }
 
     function getTradeTypeBadge(
@@ -95,7 +92,9 @@
                         >
                             <input
                                 type="checkbox"
-                                bind:checked={selectAll}
+                                checked={trades.length > 0 && trades.every((t) =>
+                                    selectedIds.has(t.id),
+                                )}
                                 on:change={toggleSelectAll}
                                 class="cursor-pointer"
                                 title="Select all trades"
