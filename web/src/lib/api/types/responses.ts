@@ -91,6 +91,8 @@ export interface SearchAssetsResponse {
 
 export interface GetPriceHistoryResponse {
     ticker: string;
+    current_price?: string | number | null;
+    current_price_date?: string | null;
     data: Array<{
         date: string;
         close: string | number;
@@ -100,6 +102,10 @@ export interface GetPriceHistoryResponse {
 export interface BulkCreateTradeResponse {
     created: number;
     trades: Trade[];
+}
+
+export interface BulkUpdateMarketDataProviderResponse {
+    updated: number;
 }
 
 export interface BulkTradeRowError {

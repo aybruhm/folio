@@ -314,13 +314,25 @@
                         name: h?.name ?? history.ticker,
                         value: h?.value ?? 0,
                         percent: h?.percent ?? 0,
-                        currentPrice: latest?.close ?? null,
+                        currentPrice:
+                            history.current_price != null
+                                ? Number(history.current_price)
+                                : latest?.close ?? null,
                         dayChange: changeSince(points, 1),
                         weekChange: changeSince(points, 7),
                         monthChange: changeSince(points, 30),
                     };
                 },
             );
+
+            for (const history of batch.results) {
+                if (
+                    history.current_price_date &&
+                    (!latestDate || history.current_price_date > latestDate)
+                ) {
+                    latestDate = history.current_price_date;
+                }
+            }
 
             if (requestId === performanceRequestId) {
                 performanceHoldings = results;
