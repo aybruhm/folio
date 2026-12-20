@@ -127,6 +127,21 @@
                         <p class="mt-3 text-sm text-muted-foreground">No dividends recorded this year.</p>
                     {/if}
                 </article>
+                <article class="rounded-2xl border border-border bg-card p-6">
+                    <p class="text-xs uppercase tracking-wider text-muted-foreground">Interest</p>
+                    {#if snapshot.interest?.length}
+                        <ul class="mt-3 space-y-2">
+                            {#each snapshot.interest as item (item.ticker)}
+                                <li class="flex justify-between gap-3 text-sm">
+                                    <span>{item.ticker}</span>
+                                    <span class="font-medium">{formatCurrency(item.amount, snapshot.currency)}</span>
+                                </li>
+                            {/each}
+                        </ul>
+                    {:else}
+                        <p class="mt-3 text-sm text-muted-foreground">No interest recorded this year.</p>
+                    {/if}
+                </article>
             </section>
 
             <footer class="border-t border-border pt-5 text-center text-xs text-muted-foreground">
