@@ -67,6 +67,7 @@
         { label: "Buy", value: "buy" },
         { label: "Sell", value: "sell" },
         { label: "Dividend", value: "dividend" },
+        { label: "Interest", value: "interest" },
         { label: "Fee", value: "fee" },
     ];
 

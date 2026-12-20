@@ -137,6 +137,7 @@ class EoyWrapService:
         cash_flows: list[tuple[date, float]] = []
         positions: dict[tuple[str, str], dict] = {}
         annual_dividends: dict[str, float] = defaultdict(float)
+        annual_interest: dict[str, float] = defaultdict(float)
         sales: list[dict] = []
         trades_this_year = []
         portfolio_data = []
@@ -160,44 +161,6 @@ class EoyWrapService:
             portfolio_values = await interactor.get_value_series(portfolio_id, dates)
             if portfolio_values is not None:
                 raw_values, _ = portfolio_values
-                retained_income = []
-                for trade in trades:
-                    day = trade_day(trade)
-                    if day <= start or day > end:
-                        continue
-                    if trade.trade_type.value == "dividend":
-                        amount = (
-                            (trade.quantity * trade.price) // QUANTITY_SCALE
-                            - (trade.fees or 0)
-                        ) / 100
-                    elif trade.trade_type.value == "fee":
-                        amount = (
-                            -(
-                                (trade.quantity * trade.price) // QUANTITY_SCALE
-                                + (trade.fees or 0)
-                            )
-                            / 100
-                        )
-                    else:
-                        continue
-                    factor = await self._factor_on(
-                        trade.trade_currency.value,
-                        portfolio_currency.value,
-                        day,
-                        fx_cache,
-                        fx_start,
-                        end,
-                    )
-                    retained_income.append((day, amount * factor))
-                raw_values = [
-                    value
-                    + sum(
-                        amount
-                        for income_day, amount in retained_income
-                        if income_day <= day
-                    )
-                    for value, day in zip(raw_values, dates)
-                ]
                 factor_on = await self._fx_lookup(
                     portfolio_currency.value,
                     display_currency.value,
@@ -255,6 +218,7 @@ class EoyWrapService:
                         "year_buys": 0.0,
                         "year_sales": 0.0,
                         "year_dividends": 0.0,
+                        "year_interest": 0.0,
                         "year_fees": 0.0,
                         "start_quantity": 0,
                         "end_quantity": 0,
@@ -281,6 +245,7 @@ class EoyWrapService:
             buy_total = 0.0
             sale_total = 0.0
             dividend_total = 0.0
+            interest_total = 0.0
             fee_total = 0.0
             for trade in position["trades"]:
                 day = trade_day(trade)
@@ -336,15 +301,20 @@ class EoyWrapService:
                             )
                 elif trade.trade_type.value == "dividend" and day.year == year:
                     dividend_total += (gross - fees) * factor
+                elif trade.trade_type.value == "interest" and day.year == year:
+                    interest_total += (gross - fees) * factor
                 elif trade.trade_type.value == "fee" and day.year == year:
                     fee_total += (gross + fees) * factor
 
             position["year_buys"] = buy_total
             position["year_sales"] = sale_total
             position["year_dividends"] = dividend_total
+            position["year_interest"] = interest_total
             position["year_fees"] = fee_total
             if dividend_total:
                 annual_dividends[ticker] += dividend_total
+            if interest_total:
+                annual_interest[ticker] += interest_total
 
         contributions: dict[str, float] = defaultdict(float)
         names: dict[str, str] = {}
@@ -381,6 +351,8 @@ class EoyWrapService:
                 - start_value
                 - position["year_buys"]
                 + position["year_sales"]
+                + position["year_dividends"]
+                + position["year_interest"]
                 - position["year_fees"]
             )
             if asset:
@@ -400,6 +372,13 @@ class EoyWrapService:
             {"ticker": ticker, "amount": round(amount, 2)}
             for ticker, amount in sorted(
                 annual_dividends.items(), key=lambda item: item[1], reverse=True
+            )
+            if amount > 0
+        ]
+        interest_rows = [
+            {"ticker": ticker, "amount": round(amount, 2)}
+            for ticker, amount in sorted(
+                annual_interest.items(), key=lambda item: item[1], reverse=True
             )
             if amount > 0
         ]
@@ -436,6 +415,7 @@ class EoyWrapService:
             "best_trade": best_sale,
             "worst_trade": worst_sale,
             "dividends": dividend_rows,
+            "interest": interest_rows,
             "investor_kind": investor_kind(trades_this_year),
         }
 

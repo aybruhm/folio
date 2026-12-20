@@ -189,6 +189,7 @@ export interface EoyWrapSnapshot {
         pnl: number;
     } | null;
     dividends: { ticker: string; amount: number }[];
+    interest?: { ticker: string; amount: number }[];
     investor_kind: {
         kind: string;
         label: string;

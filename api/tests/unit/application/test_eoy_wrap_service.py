@@ -177,6 +177,17 @@ async def test_create_wrap_freezes_annual_summary_and_hashes_public_token():
             price=1000,
             trade_currency=Currency.USD,
         ),
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio_id,
+            asset_id=asset.id,
+            ticker="ACME",
+            trade_type=TradeType.INTEREST,
+            trade_date=datetime(2026, 8, 1),
+            quantity=QUANTITY_SCALE,
+            price=500,
+            trade_currency=Currency.USD,
+        ),
     ]
     trade_repo = FakeTradeRepository(trades)
     asset_repo = FakeAssetRepository(asset)
@@ -194,7 +205,7 @@ async def test_create_wrap_freezes_annual_summary_and_hashes_public_token():
     assert created["snapshot"]["mvp"] == {
         "ticker": "ACME",
         "name": "Acme Inc.",
-        "contribution": 25.0,
+        "contribution": 40.0,
     }
     assert created["snapshot"]["best_trade"] == {
         "ticker": "ACME",
@@ -202,6 +213,7 @@ async def test_create_wrap_freezes_annual_summary_and_hashes_public_token():
         "pnl": 10.0,
     }
     assert created["snapshot"]["dividends"] == [{"ticker": "ACME", "amount": 10.0}]
+    assert created["snapshot"]["interest"] == [{"ticker": "ACME", "amount": 5.0}]
     assert "Private portfolio name" not in str(created["snapshot"])
     assert created["token"] not in wrap_repo.records
     digest = hashlib.sha256(created["token"].encode("ascii")).hexdigest()

@@ -9,7 +9,7 @@ export type Currency =
     | 'JPY' | 'CNY' | 'HKD' | 'KRW' | 'TWD' | 'SGD' | 'INR' | 'AUD' | 'NZD'
     | 'MYR' | 'THB' | 'IDR' | 'PHP' | 'VND' | 'PKR' | 'BDT' | 'LKR';
 
-export type TradeType = 'buy' | 'sell' | 'dividend' | 'fee';
+export type TradeType = 'buy' | 'sell' | 'dividend' | 'interest' | 'fee';
 
 export interface Paginated<T> {
     items: T[];
