@@ -9,6 +9,7 @@ from adapters.inbound.http import (
     asset_routes,
     auth_routes,
     benchmark_fx_routes,
+    custom_market_data_routes,
     eoy_wrap_routes,
     goal_routes,
     portfolio_routes,
@@ -94,6 +95,7 @@ v1_router.include_router(goal_routes.router)
 v1_router.include_router(asset_routes.router)
 v1_router.include_router(benchmark_fx_routes.router_benchmarks)
 v1_router.include_router(benchmark_fx_routes.router_fx)
+v1_router.include_router(custom_market_data_routes.router)
 v1_router.include_router(eoy_wrap_routes.router)
 v1_router.include_router(eoy_wrap_routes.public_router)
 
