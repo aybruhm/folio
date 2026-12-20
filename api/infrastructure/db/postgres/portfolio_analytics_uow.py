@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from application.analytics.analytics_interactor import AnalyticsInteractor
 from application.portfolio.portfolio_interactor import PortfolioInteractor
 from domain.value_objects.money import Currency
@@ -9,6 +11,9 @@ from infrastructure.db.postgres.prices.dao import (
 )
 from infrastructure.db.postgres.trades.dao import TradeRepository
 from infrastructure.market_data.analytics_gateway import AnalyticsMarketDataGateway
+from infrastructure.db.postgres.custom_market_data.dao import (
+    CustomMarketDataConfigRepository,
+)
 
 
 class PortfolioAnalyticsUnitOfWork:
@@ -21,14 +26,18 @@ class PortfolioAnalyticsUnitOfWork:
         )
         return self
 
-    def analytics_interactor(self, currency: Currency) -> AnalyticsInteractor:
+    def analytics_interactor(
+        self, currency: Currency, user_id: UUID | None = None
+    ) -> AnalyticsInteractor:
         return AnalyticsInteractor(
             TradeRepository(self.session),
             AssetRepository(self.session),
             PriceHistoryRepository(self.session),
             FxRateRepository(self.session),
             currency,
-            AnalyticsMarketDataGateway(),
+            AnalyticsMarketDataGateway(
+                CustomMarketDataConfigRepository(self.session), user_id
+            ),
         )
 
     async def __aexit__(self, exc_type, exc_value, traceback):
