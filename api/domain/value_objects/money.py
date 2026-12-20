@@ -108,6 +108,7 @@ class TradeType(str, Enum):
     BUY = "buy"
     SELL = "sell"
     DIVIDEND = "dividend"
+    INTEREST = "interest"
     FEE = "fee"
 
 
