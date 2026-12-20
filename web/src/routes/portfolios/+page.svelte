@@ -22,9 +22,11 @@
     import { onMount } from "svelte";
     import { page } from "$app/state";
     import { formatCurrency } from "#lib/utils/format.js";
+    import { isYearInReviewSeason } from "#lib/utils/eoy-wrap.js";
     import { invalidateAllAnalytics } from "#lib/cache/index.js";
 
     let loading = true;
+    let yearInReviewVisible = false;
     let showNewModal = false;
     let portfolioController: PortfolioController;
     let portfolioStats: Record<string, any> = {};
@@ -50,6 +52,7 @@
         : $portfolios;
 
     onMount(async () => {
+        yearInReviewVisible = isYearInReviewSeason();
         portfolioController = new PortfolioController(api.getInstance());
         if (page.url.searchParams.get("new") === "true") showNewModal = true;
         await loadPortfolios();
@@ -181,6 +184,11 @@
                 <p class="text-xs md:text-sm text-muted-foreground">Manage your investment portfolios</p>
             </div>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                {#if yearInReviewVisible}
+                    <Button variant="outline" href="/wrap" class="w-full sm:w-auto">
+                        Year in Review
+                    </Button>
+                {/if}
                 {#if archivedPortfolios.length > 0}
                     <Button variant="ghost" size="sm" on:click={toggleShowArchived} class="w-full sm:w-auto">
                         {showArchived ? "Hide" : "Show"} archived ({archivedPortfolios.length})
