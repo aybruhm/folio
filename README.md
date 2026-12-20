@@ -48,7 +48,7 @@ A self-hosted investment tracker. Record your trades, see what you own and how i
 | Backend  | Python 3.13, FastAPI, SQLAlchemy (async), Alembic                 |
 | Database | PostgreSQL                                                       |
 | Cache    | Valkey (Redis-compatible)                                        |
-| Data     | yfinance, Tiingo, NGNMarket, NGXPulse, TradingView               |
+| Data     | yfinance, Tiingo, NGNMarket, NGXPulse, TradingView, custom JSON APIs |
 | Infra    | Docker, Docker Compose                                           |
 
 ## Quick start
@@ -109,6 +109,7 @@ The examples (`api/.env.example`, `api/.env.prod.example`, `web/.env.local.examp
 | `SECRET_KEY` | api and web | Signs auth tokens. Required, and must match in both. |
 | `ENABLE_REGISTRATION` / `PUBLIC_ENABLE_REGISTRATION` | api / web | Set both to `false` to close sign-ups once your account exists. |
 | `ALLOWED_ORIGINS` | api | Origins the browser may call the API from. |
+| `CUSTOM_MARKET_DATA_ALLOWED_ORIGINS` | api | Comma-separated exact origins that users may configure for custom market-data APIs. |
 | `PUBLIC_API_BASE_URL` / `PRIVATE_API_URL` | web | Where the browser, and the server-side renderer, reach the API. |
 | `MARKET_DATA_CACHE_TTL`, `YFINANCE_*_CACHE_TTL` | api | How long prices are cached in Valkey. The web `PUBLIC_*_CACHE_TTL` values should match. |
 | `BENCHMARK_CACHE_TTL` | api | How long a finished benchmark comparison is cached. Default 2100 seconds (35 minutes). |
@@ -126,8 +127,11 @@ yfinance works with no setup. The others are optional and need an API key in `ap
 | NGNMarket | `NGNMARKET_API_KEY` | Nigerian equities, indices and the NGN exchange rate |
 | NGXPulse  | `NGXPULSE_API_KEY` | NGX stocks, ETFs and index history (limited to 100 requests a day) |
 | TradingView | `RAPID_API_KEY` | Extra exchange coverage, through RapidAPI |
+| Custom market data | `CUSTOM_MARKET_DATA_ALLOWED_ORIGINS` | A user's own read-only HTTP JSON API, with endpoint and field mappings configured in Market Data Settings |
 
-Each asset records which provider prices it, so you can mix them in one portfolio. Benchmarks use yfinance, NGXPulse or NGNMarket; NGX indices are in the built-in list and need the matching key.
+Each trade records which provider to use for its asset, so you can mix sources in one portfolio. The custom provider is configured per user and requires the API origin to be allowlisted by the server operator. Users can map the history, latest-price and symbols endpoints, query parameter names and JSON response fields in Market Data Settings. Custom sources are for holdings only; benchmarks and foreign-exchange rates continue to use the built-in providers. The custom adapter does not follow redirects.
+
+Benchmarks use yfinance, NGXPulse or NGNMarket; NGX indices are in the built-in list and need the matching key.
 
 ## Make commands
 
