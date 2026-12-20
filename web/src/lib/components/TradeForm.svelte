@@ -42,6 +42,7 @@
         { label: "Buy", value: "buy" },
         { label: "Sell", value: "sell" },
         { label: "Dividend", value: "dividend" },
+        { label: "Interest", value: "interest" },
         { label: "Fee", value: "fee" },
     ];
 
@@ -81,10 +82,13 @@
     $: canValidate =
         Boolean(trade.ticker?.trim()) && Boolean(trade.market_data_provider);
 
+    $: isIncomeTrade =
+        trade.trade_type === "dividend" || trade.trade_type === "interest";
+
     $: totalAmount = (
         (parseFloat(trade.quantity || "0") || 0) *
             (parseFloat(trade.price || "0") || 0) +
-        (parseFloat(trade.fees || "0") || 0)
+        (isIncomeTrade ? -1 : 1) * (parseFloat(trade.fees || "0") || 0)
     ).toFixed(2);
 
     $: showTotal =
@@ -264,7 +268,7 @@
             </div>
             <div class="mt-1 text-xs text-muted-foreground">
                 (Quantity × Price){#if parseFloat(trade.fees || "0") > 0}
-                    + Fees
+                    {isIncomeTrade ? "- Fees" : "+ Fees"}
                 {/if}
             </div>
         </div>
