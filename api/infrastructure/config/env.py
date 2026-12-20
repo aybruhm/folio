@@ -70,6 +70,9 @@ class EnvironSettings(BaseModel):
         "NGXPULSE_API_BASE_URL", "https://www.ngxpulse.ng"
     )
     NGXPULSE_API_KEY: str = os.getenv("NGXPULSE_API_KEY", "")
+    CUSTOM_MARKET_DATA_ALLOWED_ORIGINS: str = os.getenv(
+        "CUSTOM_MARKET_DATA_ALLOWED_ORIGINS", ""
+    )
 
     # Scheduler
     SCHEDULER_ENABLED: bool = os.getenv("SCHEDULER_ENABLED", "false").lower() == "true"
