@@ -6,7 +6,11 @@ from uuid import UUID, uuid4
 
 from domain.entities.models import Trade
 from domain.ports.inbound.use_cases import ICsvImportUseCase
-from domain.ports.outbound.repositories import IAssetRepository, ITradeRepository
+from domain.ports.outbound.repositories import (
+    IAssetRepository,
+    IPortfolioRepository,
+    ITradeRepository,
+)
 from domain.services.market_data import normalize_provider
 from domain.value_objects.money import QUANTITY_SCALE, AssetClass, Currency, TradeType
 
@@ -58,14 +62,25 @@ class CsvImportInteractor(ICsvImportUseCase):
         asset_repo: IAssetRepository | None = None,
         market_data=None,
         session=None,
+        portfolio_repo: IPortfolioRepository | None = None,
     ):
         self.trade_repo = trade_repo or TradeRepository(session)
         self.asset_repo = asset_repo or AssetRepository(session)
         self.market_data = market_data or _LegacyCsvMarketDataGateway()
+        self.portfolio_repo = portfolio_repo
 
     async def _get_asset_metadata(
-        self, ticker: str, currency: Currency, provider: str, asset_class: str = ""
+        self,
+        ticker: str,
+        currency: Currency,
+        provider: str,
+        asset_class: str = "",
+        user_id: UUID | None = None,
     ):
+        if normalize_provider(provider) == "custom":
+            return await self.market_data.get_asset_metadata(
+                ticker, currency, provider, asset_class, user_id=user_id
+            )
         return await self.market_data.get_asset_metadata(
             ticker, currency, provider, asset_class
         )
@@ -134,6 +149,10 @@ class CsvImportInteractor(ICsvImportUseCase):
         import_batch_id = uuid4()
 
         try:
+            owner_id = None
+            if self.portfolio_repo is not None:
+                portfolio = await self.portfolio_repo.get_by_id(portfolio_id)
+                owner_id = portfolio.user_id if portfolio else None
             text_content = file_content.decode("utf-8")
             reader = csv.DictReader(io.StringIO(text_content))
 
@@ -171,6 +190,7 @@ class CsvImportInteractor(ICsvImportUseCase):
                                 trade_data["currency"],
                                 row_provider,
                                 asset_class_str,
+                                owner_id,
                             )
                             if metadata:
                                 asset = Asset.from_metadata(
@@ -203,6 +223,7 @@ class CsvImportInteractor(ICsvImportUseCase):
                                 trade_data["currency"],
                                 row_provider,
                                 asset_class_str,
+                                owner_id,
                             )
                             if metadata and (
                                 asset.asset_class.value != metadata.asset_class

@@ -109,10 +109,13 @@ class AnalyticsInteractor(IAnalyticsUseCase):
         self.ngnmarket = self._adapter("ngnmarket")
         self.ngxpulse = self._adapter("ngxpulse")
         self.tradingview = self._adapter("tradingview")
+        self.custom = self._adapter("custom")
         self.base_currency = portfolio_base_currency
 
     def _adapter(self, provider):
-        adapter = self.market_data.adapters[provider]
+        adapter = self.market_data.adapters.get(provider)
+        if adapter is None:
+            return None
         return adapter() if isinstance(adapter, type) else adapter
 
     async def _get_price_from_provider(self, symbol: str, provider: str):
@@ -125,6 +128,10 @@ class AnalyticsInteractor(IAnalyticsUseCase):
                 price = item.get("index_value")
                 if price is not None:
                     return date.today(), round(float(price) * 100)
+            return date.today(), 0
+        if selected == "custom":
+            if self.custom:
+                return await self.custom.get_current_price(symbol)
             return date.today(), 0
         return await getattr(self, selected).get_current_price(symbol)
 
@@ -147,22 +154,26 @@ class AnalyticsInteractor(IAnalyticsUseCase):
         # A cached sentinel (price=0) means the ticker previously
         # returned no price — skip the lookup entirely.
         cache = self.market_data.cache()
-        cached = await cache.get_price(symbol)
-        if cached is not None:
-            return cached[1]
+        if provider != "custom":
+            cached = await cache.get_price(symbol)
+            if cached is not None:
+                return cached[1]
 
         price_date, price = await self._get_price_from_provider(symbol, provider)
 
         # Persist successful non-yfinance lookups too, so reloads don't
         # repeatedly hit upstream APIs (especially rate-limited providers).
-        if price > 0:
+        if price > 0 and provider != "custom":
             await cache.set_price(symbol, price_date or date.today(), price)
+            return price
+        if price > 0:
             return price
 
         # If all providers returned 0, the YFinanceAdapter will have
         # already cached a sentinel in get_current_price. If a
         # non-yfinance provider was used directly we cache one here.
-        await cache.set_price(symbol, date.today(), 0)
+        if provider != "custom":
+            await cache.set_price(symbol, date.today(), 0)
 
         return price
 
@@ -581,16 +592,19 @@ class AnalyticsInteractor(IAnalyticsUseCase):
         ticker_asset_currency: dict = {}  # ticker -> Currency (asset's native currency)
         fallback_current_price: dict = {}
         latest_provider_for_ticker = {}
+        first_trade_date_by_asset: dict[UUID, date] = {}
+        first_trade_date_by_ticker: dict[str, date] = {}
         for t in trades_sorted:
             latest_provider_for_ticker[t.ticker] = getattr(
                 t, "market_data_provider", None
             )
+            trade_date = _trade_day(t)
+            first_trade_date_by_asset.setdefault(t.asset_id, trade_date)
+            first_trade_date_by_ticker.setdefault(t.ticker, trade_date)
 
         for asset_id, ticker in asset_ids.items():
-            history = await self.price_repo.get_history(asset_id, first_date, end_date)
-            price_map[ticker] = {dt: p for dt, p in history}
-
             asset = await self.asset_repo.get_by_id(asset_id)
+            asset_first_date = first_trade_date_by_asset[asset_id]
             is_cash = bool(asset and asset.asset_class.value == "cash")
             ticker_is_cash[ticker] = is_cash
             ticker_asset_currency[ticker] = (
@@ -600,6 +614,17 @@ class AnalyticsInteractor(IAnalyticsUseCase):
             provider_hint = latest_provider_for_ticker.get(ticker)
             if not provider_hint and asset:
                 provider_hint = getattr(asset, "market_data_provider", None)
+            if normalize_provider(provider_hint) == "custom" and self.custom:
+                history = await self.custom.get_price_history(
+                    ticker, asset_first_date, end_date
+                )
+                price_map[ticker] = {day: price for day, price in history}
+            else:
+                history = await self.price_repo.get_history(
+                    asset_id, asset_first_date, end_date
+                )
+                price_map[ticker] = {day: price for day, price in history}
+
             # Last-resort fallback if there is no historical price at all.
             if is_cash:
                 fallback_current_price[ticker] = 100  # $1.00 for cash instruments
@@ -611,7 +636,7 @@ class AnalyticsInteractor(IAnalyticsUseCase):
         def _price_on(ticker: str, target: date) -> int:
             ph = price_map.get(ticker, {})
             d = target
-            while d >= first_date:
+            while d >= first_trade_date_by_ticker.get(ticker, first_date):
                 if d in ph:
                     return ph[d]
                 d -= timedelta(days=1)

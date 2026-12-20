@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -275,6 +275,35 @@ def test_trade_crud_routes(
         assert interactor.last_update[1].asset_class is None
     if method == "get" and path.endswith("{id}"):
         assert response.json()["ticker"] == "AAPL"
+
+
+@pytest.mark.integration
+@pytest.mark.happy_path
+def test_bulk_update_market_data_provider_route(authed_client, fake_user, monkeypatch):
+    trade_ids = [uuid4(), uuid4()]
+    captured: tuple[list[UUID], str, UUID] | None = None
+
+    async def update_provider(
+        selected_ids: list[UUID], provider: str, user_id: UUID
+    ) -> int:
+        nonlocal captured
+        captured = (selected_ids, provider, user_id)
+        return len(selected_ids)
+
+    monkeypatch.setattr(
+        dependencies.trade_service, "update_market_data_provider", update_provider
+    )
+    response = authed_client.patch(
+        "/api/v1/trades/bulk/market-data-provider",
+        json={
+            "trade_ids": [str(trade_id) for trade_id in trade_ids],
+            "market_data_provider": "custom",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"updated": 2}
+    assert captured == (trade_ids, "custom", fake_user.id)
 
 
 @pytest.mark.integration

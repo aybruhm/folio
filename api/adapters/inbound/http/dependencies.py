@@ -10,6 +10,9 @@ from application.auth.services import AuthService
 from application.eoy_wrap_service import EoyWrapService
 from application.goals.goal_service import GoalService
 from application.market_data.benchmark_fx_service import BenchmarkFxService
+from application.market_data.custom_market_data_service import (
+    CustomMarketDataService,
+)
 from application.portfolio.portfolio_service import PortfolioService
 from application.trades.csv_import_service import CsvImportService
 from application.trades.trade_service import TradeService
@@ -18,6 +21,7 @@ from infrastructure.composition import (
     asset_service,
     auth_service,
     benchmark_fx_service,
+    custom_market_data_service,
     csv_import_service,
     eoy_wrap_service,
     goal_service,
@@ -59,6 +63,10 @@ def get_benchmark_fx_service() -> BenchmarkFxService:
     return benchmark_fx_service
 
 
+def get_custom_market_data_service() -> CustomMarketDataService:
+    return custom_market_data_service
+
+
 def get_asset_service() -> AssetService:
     return asset_service
 
@@ -92,6 +100,18 @@ async def get_current_user(
         )
 
     return user
+
+
+async def get_optional_current_user(
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> User | None:
+    try:
+        return await get_current_user(request, session)
+    except HTTPException as error:
+        if error.status_code == status.HTTP_401_UNAUTHORIZED:
+            return None
+        raise
 
 
 async def invalidate_benchmark_cache():

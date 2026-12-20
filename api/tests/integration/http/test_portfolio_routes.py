@@ -198,7 +198,9 @@ class FakePortfolioAnalyticsUnitOfWork:
         self.interactor = interactor
         self.portfolio_interactor = portfolio_interactor
 
-    def analytics_interactor(self, currency):
+    def analytics_interactor(
+        self, currency: Currency, user_id: UUID | None = None
+    ):
         return self.interactor
 
     async def __aenter__(self):
@@ -770,7 +772,9 @@ class FakeBenchmarkUnitOfWork:
     def __init__(self, portfolios):
         self.portfolio_interactor = portfolios
 
-    def analytics_interactor(self, currency):
+    def analytics_interactor(
+        self, currency: Currency, user_id: UUID | None = None
+    ):
         return FakeBenchmarkAnalytics(self.session, currency)
 
     async def __aenter__(self):

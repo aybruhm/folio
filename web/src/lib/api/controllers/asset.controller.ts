@@ -31,7 +31,8 @@ export class AssetController {
             | "tiingo"
             | "ngnmarket"
             | "ngxpulse"
-            | "tradingview" = "yfinance",
+            | "tradingview"
+            | "custom" = "yfinance",
         currency: string = "USD",
         assetClass: string = "",
     ): Promise<ValidateTickerResponse> {

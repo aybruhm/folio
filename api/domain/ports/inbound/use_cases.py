@@ -97,6 +97,11 @@ class ITradeUseCase(ABC):
     ) -> None: ...
 
     @abstractmethod
+    async def update_market_data_provider(
+        self, trade_ids: list[UUID], provider: str, user_id: UUID
+    ) -> list[str]: ...
+
+    @abstractmethod
     async def delete_trade(self, trade_id: UUID) -> None: ...
 
 

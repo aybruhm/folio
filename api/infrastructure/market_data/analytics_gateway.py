@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import yfinance as yf
 
 from infrastructure.cache.valkey_client import get_valkey_client
@@ -7,11 +9,19 @@ from infrastructure.market_data.price_cache import PriceCache
 from infrastructure.market_data.tiingo_adapter import TiingoAdapter
 from infrastructure.market_data.tradingview_adapter import TradingviewAdapter
 from infrastructure.market_data.yfinance_adapter import YFinanceAdapter
+from infrastructure.market_data.custom_adapter import (
+    CustomMarketDataAdapter,
+    CustomMarketDataConfigReader,
+)
 from infrastructure.market_data.yfinance_closes import last_close
 
 
 class AnalyticsMarketDataGateway:
-    def __init__(self):
+    def __init__(
+        self,
+        custom_config_repository: CustomMarketDataConfigReader | None = None,
+        user_id: UUID | None = None,
+    ) -> None:
         self.adapters = {
             "yfinance": YFinanceAdapter(),
             "tiingo": TiingoAdapter(),
@@ -19,6 +29,13 @@ class AnalyticsMarketDataGateway:
             "ngxpulse": NgxPulseAdapter(),
             "tradingview": TradingviewAdapter(),
         }
+        self.adapters["custom"] = CustomMarketDataAdapter(
+            config_loader=(
+                lambda: custom_config_repository.get_by_user(user_id)
+                if custom_config_repository is not None and user_id is not None
+                else None
+            )
+        )
 
     async def current_price(self, provider, symbol):
         if provider == "ngnmarket":

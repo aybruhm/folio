@@ -82,6 +82,8 @@ async def warm_cache_prices_job():
 
                 ticker = asset.ticker
                 provider = (asset.market_data_provider or "yfinance").strip().lower()
+                if provider == "custom":
+                    continue
                 try:
                     if provider == "tiingo":
                         await tiingo.get_current_price(ticker)

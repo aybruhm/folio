@@ -29,9 +29,15 @@
     import { currentPortfolio, portfolios } from "#lib/stores/index.js";
     import { api } from "#lib/api/client.js";
     import { TradeController, PortfolioController } from "#lib/api/controllers/index.js";
-    import type { CreateTradeRequest, Trade } from "#lib/api/types/index.js";
+    import type {
+        CreateTradeRequest,
+        MarketDataProvider,
+        Trade,
+    } from "#lib/api/types/index.js";
     import {
+        invalidateAllHoldings,
         invalidateAllAnalytics,
+        invalidateBatchPriceHistory,
         invalidatePortfolioHoldings,
         setCachedAnalytics,
     } from "#lib/cache/index.js";
@@ -44,6 +50,7 @@
     let showNewModal = false;
     let showEditModal = false;
     let showBulkDeleteModal = false;
+    let showBulkProviderModal = false;
     let editingTrade: any = null;
     let tradeTypeFilter = "all";
     let searchTerm = "";
@@ -58,6 +65,10 @@
     let portfolioController: PortfolioController;
     let selectedTradeIds = new Set<string>();
     let tradeFormLoading = false;
+    let bulkProvider: MarketDataProvider | "" = "";
+    let bulkProviderLoading = false;
+    let bulkProviderError = "";
+    let bulkProviderNotice = "";
     // ?new=true opens the new-trade modal once a portfolio is selected; the
     // selection may still be loading on a fresh page load.
     let pendingNewTrade = false;
@@ -69,6 +80,15 @@
         { label: "Dividend", value: "dividend" },
         { label: "Interest", value: "interest" },
         { label: "Fee", value: "fee" },
+    ];
+
+    const marketDataProviderOptions = [
+        { label: "Yahoo Finance", value: "yfinance" },
+        { label: "Tiingo", value: "tiingo" },
+        { label: "NGNMarket", value: "ngnmarket" },
+        { label: "NGXPulse", value: "ngxpulse" },
+        { label: "TradingView", value: "tradingview" },
+        { label: "Custom market data", value: "custom" },
     ];
 
     let lastLoadKey = "";
@@ -238,6 +258,7 @@
         lastStartDate = startDate;
         lastEndDate = endDate;
         currentPage = 1;
+        selectedTradeIds = new Set();
     }
 
     $: dateRangeError = startDate && endDate && startDate > endDate ? "End date must be on or after the start date" : "";
@@ -439,6 +460,45 @@
             showBulkDeleteModal = false;
         } catch (e) {
             console.error("Failed to delete trades:", e);
+        }
+    }
+
+    function openBulkProviderUpdate(): void {
+        bulkProvider = "";
+        bulkProviderError = "";
+        bulkProviderNotice = "";
+        showBulkProviderModal = true;
+    }
+
+    async function handleBulkProviderUpdate(): Promise<void> {
+        const tradeIds = Array.from(selectedTradeIds);
+        if (tradeIds.length === 0 || !bulkProvider) return;
+
+        bulkProviderLoading = true;
+        bulkProviderError = "";
+        bulkProviderNotice = "";
+        try {
+            const result = await tradeController.updateBulkMarketDataProvider({
+                trade_ids: tradeIds,
+                market_data_provider: bulkProvider,
+            });
+            selectedTradeIds = new Set();
+            await Promise.all([
+                invalidateAllAnalytics(),
+                invalidateAllHoldings(),
+                invalidateBatchPriceHistory(),
+            ]);
+            bulkProviderNotice = `Updated the market-data provider for ${result.updated} trade${result.updated === 1 ? "" : "s"}.`;
+            showBulkProviderModal = false;
+            await loadTrades();
+        } catch (error) {
+            console.error("Failed to update trade market-data providers:", error);
+            bulkProviderError =
+                error instanceof Error && error.message
+                    ? error.message
+                    : "Couldn't update the selected trades.";
+        } finally {
+            bulkProviderLoading = false;
         }
     }
 
@@ -681,6 +741,11 @@
             </Card>
         {:else}
             <Card title="Trade History">
+                {#if bulkProviderNotice}
+                    <p class="mb-4 text-sm text-positive" role="status">
+                        {bulkProviderNotice}
+                    </p>
+                {/if}
                 {#if selectedTradeIds.size > 0}
                     <div
                         class="mb-4 flex items-center justify-between gap-4 bg-blue-50 dark:bg-blue-950 p-3 rounded border border-blue-200 dark:border-blue-800"
@@ -691,13 +756,22 @@
                                 ? "s"
                                 : ""} selected
                         </span>
-                        <Button
-                            variant="destructive"
-                            on:click={() => showBulkDeleteModal = true}
-                            class="text-sm"
-                        >
-                            Delete Selected
-                        </Button>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <Button
+                                variant="outline"
+                                on:click={openBulkProviderUpdate}
+                                class="text-sm"
+                            >
+                                Update Market Data
+                            </Button>
+                            <Button
+                                variant="destructive"
+                                on:click={() => showBulkDeleteModal = true}
+                                class="text-sm"
+                            >
+                                Delete Selected
+                            </Button>
+                        </div>
                     </div>
                 {/if}
                 <div class="overflow-x-auto -mx-4 md:mx-0">
@@ -813,6 +887,59 @@
         </svelte:fragment>
     </Modal>
 {/if}
+
+<!-- Bulk Update Market-Data Provider Modal -->
+<Modal
+    open={showBulkProviderModal}
+    title="Update Market-Data Provider"
+    onClose={() => (showBulkProviderModal = false)}
+>
+    <div class="space-y-4">
+        <p class="text-sm text-muted-foreground">
+            Change the provider used for {selectedTradeIds.size} selected
+            trade{selectedTradeIds.size === 1 ? "" : "s"}. Trade details will
+            remain unchanged.
+        </p>
+        {#if bulkProviderError}
+            <p class="text-sm text-destructive" role="alert">
+                {bulkProviderError}
+            </p>
+        {/if}
+        <Select
+            label="Market-data provider"
+            bind:value={bulkProvider}
+            options={marketDataProviderOptions}
+            placeholder="Choose a provider"
+            required
+            disabled={bulkProviderLoading}
+        />
+        {#if bulkProvider === "custom"}
+            <p class="text-xs text-muted-foreground">
+                Custom market data must be configured in
+                <a class="underline underline-offset-2" href="/settings/market-data">
+                    Settings
+                </a>.
+            </p>
+        {/if}
+    </div>
+    <svelte:fragment slot="footer">
+        <Button
+            variant="outline"
+            disabled={bulkProviderLoading}
+            on:click={() => (showBulkProviderModal = false)}
+        >
+            Cancel
+        </Button>
+        <Button
+            disabled={bulkProviderLoading || !bulkProvider}
+            on:click={handleBulkProviderUpdate}
+        >
+            {bulkProviderLoading
+                ? "Updating..."
+                : `Update ${selectedTradeIds.size} Trade${selectedTradeIds.size === 1 ? "" : "s"}`}
+        </Button>
+    </svelte:fragment>
+</Modal>
 
 <!-- Bulk Delete Modal -->
 <Modal

@@ -45,6 +45,11 @@
       icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />`
     }
   ]
+  const marketDataSettingsLink = {
+    label: 'Market data',
+    href: '/settings/market-data',
+    icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M2 14h4m4-6h4m4 8h4" />`
+  }
 
   // Read in the template, not a `$:` statement: `page` is an import, so a legacy
   // reactive statement would never re-run on navigation.
@@ -91,6 +96,30 @@
 
   <div class="border-t border-border/40 px-2 py-3">
     <UpdateNotice />
+    <div class="mb-2 border-b border-border/40 pb-2">
+      <p
+        class="px-3 py-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground"
+      >
+        Settings
+      </p>
+      <a
+        href={marketDataSettingsLink.href}
+        class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all {page.url.pathname ===
+        marketDataSettingsLink.href
+          ? 'text-foreground bg-accent/8'
+          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
+      >
+        <svg
+          class="h-4 w-4 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          {@html marketDataSettingsLink.icon}
+        </svg>
+        {marketDataSettingsLink.label}
+      </a>
+    </div>
     <button
       on:click={handleLogout}
       class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all w-full text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -254,6 +283,31 @@
 
     <div class="border-t border-border/40 px-2 py-3">
       <UpdateNotice />
+      <div class="mb-2 border-b border-border/40 pb-2">
+        <p
+          class="px-3 py-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground"
+        >
+          Settings
+        </p>
+        <a
+          href={marketDataSettingsLink.href}
+          on:click={onClose}
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all {page.url.pathname ===
+          marketDataSettingsLink.href
+            ? 'text-foreground bg-accent/8'
+            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
+        >
+          <svg
+            class="h-4 w-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            {@html marketDataSettingsLink.icon}
+          </svg>
+          {marketDataSettingsLink.label}
+        </a>
+      </div>
       <button
         on:click={handleLogout}
         class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all w-full text-muted-foreground hover:bg-muted/50 hover:text-foreground"

@@ -1345,3 +1345,85 @@ async def test_get_value_series_excludes_flows_after_the_last_date(monkeypatch):
 
     assert flows == []
     assert len(values) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.happy_path
+async def test_custom_history_starts_at_asset_first_trade_not_portfolio_first_trade(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    portfolio = Portfolio(
+        id=uuid4(), user_id=uuid4(), name="Mixed", base_currency=Currency.USD
+    )
+    old_asset = Asset(
+        id=uuid4(),
+        ticker="AAPL",
+        name="Apple",
+        asset_class=AssetClass.STOCK,
+        currency=Currency.USD,
+    )
+    custom_asset = Asset(
+        id=uuid4(),
+        ticker="STANBICETF30",
+        name="Stanbic ETF 30",
+        asset_class=AssetClass.ETF,
+        currency=Currency.NGN,
+        market_data_provider="custom",
+    )
+    asset_first_trade = date(2026, 12, 1)
+    sample_end = date(2026, 12, 20)
+    trades = [
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=old_asset.id,
+            ticker=old_asset.ticker,
+            trade_type=TradeType.BUY,
+            trade_date=datetime(2024, 1, 3, 9, 30),
+            quantity=100_000_000,
+            price=10000,
+            trade_currency=Currency.USD,
+        ),
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=custom_asset.id,
+            ticker=custom_asset.ticker,
+            trade_type=TradeType.BUY,
+            trade_date=datetime(2026, 12, 1, 12),
+            quantity=100_000_000,
+            price=90000,
+            trade_currency=Currency.NGN,
+            market_data_provider="custom",
+        ),
+    ]
+
+    interactor, *_ = _patch_analytics_deps(
+        monkeypatch,
+        trades=trades,
+        assets={old_asset.id: old_asset, custom_asset.id: custom_asset},
+    )
+
+    class FakeCustomAdapter:
+        def __init__(self) -> None:
+            self.history_calls: list[tuple[str, date, date]] = []
+
+        async def get_price_history(
+            self, ticker: str, start: date, end: date
+        ) -> list[tuple[date, int]]:
+            self.history_calls.append((ticker, start, end))
+            return [(start, 90000), (end, 90000)]
+
+        async def get_current_price(self, ticker: str) -> tuple[date, int]:
+            return sample_end, 90000
+
+    custom_adapter = FakeCustomAdapter()
+    interactor.custom = custom_adapter
+
+    await interactor._portfolio_values_on(
+        trades, [date(2024, 1, 3), sample_end]
+    )
+
+    assert custom_adapter.history_calls == [
+        (custom_asset.ticker, asset_first_trade, sample_end)
+    ]

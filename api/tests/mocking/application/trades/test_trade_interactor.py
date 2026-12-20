@@ -414,6 +414,132 @@ async def test_get_trade_serializes_model(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.happy_path
+async def test_bulk_market_data_provider_updates_owned_trades_only(monkeypatch):
+    portfolio = Portfolio(
+        id=uuid4(),
+        user_id=uuid4(),
+        name="Core",
+        base_currency=Currency.USD,
+    )
+    (
+        interactor,
+        _portfolio_repo,
+        asset_repo,
+        trade_repo,
+        _yfinance,
+        _tiingo,
+        _ngnmarket,
+        _tradingview,
+    ) = _patch_trade_deps(monkeypatch, portfolio=portfolio)
+    trade = Trade(
+        id=uuid4(),
+        portfolio_id=portfolio.id,
+        asset_id=uuid4(),
+        ticker="AAPL",
+        trade_type=TradeType.BUY,
+        trade_date=datetime(2024, 1, 4, 9, 30),
+        quantity=1_000_000_000,
+        price=18520,
+        trade_currency=Currency.USD,
+        market_data_provider="yfinance",
+    )
+    await trade_repo.add(trade)
+
+    updated = await interactor.update_market_data_provider(
+        [trade.id], "custom", portfolio.user_id
+    )
+
+    assert updated == ["AAPL"]
+    assert trade_repo.updated[0].market_data_provider == "custom"
+    assert asset_repo.updated == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.grumpy_path
+async def test_bulk_market_data_provider_rejects_foreign_trade_without_updates(
+    monkeypatch,
+):
+    portfolio = Portfolio(
+        id=uuid4(),
+        user_id=uuid4(),
+        name="Core",
+        base_currency=Currency.USD,
+    )
+    (
+        interactor,
+        _portfolio_repo,
+        _asset_repo,
+        trade_repo,
+        _yfinance,
+        _tiingo,
+        _ngnmarket,
+        _tradingview,
+    ) = _patch_trade_deps(monkeypatch, portfolio=portfolio)
+    trade = Trade(
+        id=uuid4(),
+        portfolio_id=portfolio.id,
+        asset_id=uuid4(),
+        ticker="AAPL",
+        trade_type=TradeType.BUY,
+        trade_date=datetime(2024, 1, 4, 9, 30),
+        quantity=1_000_000_000,
+        price=18520,
+        trade_currency=Currency.USD,
+    )
+    await trade_repo.add(trade)
+
+    with pytest.raises(PermissionError, match="Access denied"):
+        await interactor.update_market_data_provider(
+            [trade.id], "custom", uuid4()
+        )
+
+    assert trade_repo.updated == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.grumpy_path
+async def test_bulk_market_data_provider_validates_all_ids_before_updating(
+    monkeypatch,
+):
+    portfolio = Portfolio(
+        id=uuid4(),
+        user_id=uuid4(),
+        name="Core",
+        base_currency=Currency.USD,
+    )
+    (
+        interactor,
+        _portfolio_repo,
+        _asset_repo,
+        trade_repo,
+        _yfinance,
+        _tiingo,
+        _ngnmarket,
+        _tradingview,
+    ) = _patch_trade_deps(monkeypatch, portfolio=portfolio)
+    trade = Trade(
+        id=uuid4(),
+        portfolio_id=portfolio.id,
+        asset_id=uuid4(),
+        ticker="AAPL",
+        trade_type=TradeType.BUY,
+        trade_date=datetime(2024, 1, 4, 9, 30),
+        quantity=1_000_000_000,
+        price=18520,
+        trade_currency=Currency.USD,
+    )
+    await trade_repo.add(trade)
+
+    with pytest.raises(ValueError, match="not found"):
+        await interactor.update_market_data_provider(
+            [trade.id, uuid4()], "custom", portfolio.user_id
+        )
+
+    assert trade_repo.updated == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.happy_path
 async def test_list_trades_filters_by_ticker_type_and_dates(monkeypatch):
     portfolio = Portfolio(
         id=uuid4(),
