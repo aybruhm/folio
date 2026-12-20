@@ -284,6 +284,158 @@ async def test_get_holdings_uses_cash_valuation_and_price_fallback(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_cash_interest_increases_market_value_and_gain(monkeypatch):
+    portfolio = Portfolio(
+        id=uuid4(), user_id=uuid4(), name="Cash", base_currency=Currency.USD
+    )
+    cash_asset = Asset(
+        id=uuid4(),
+        ticker="CASH",
+        name="Cash",
+        asset_class=AssetClass.CASH,
+        currency=Currency.USD,
+    )
+    trades = [
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=cash_asset.id,
+            ticker="CASH",
+            trade_type=TradeType.BUY,
+            trade_date=datetime(2025, 1, 1, 9, 30),
+            quantity=100 * 100_000_000,
+            price=100,
+            trade_currency=Currency.USD,
+        ),
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=cash_asset.id,
+            ticker="CASH",
+            trade_type=TradeType.INTEREST,
+            trade_date=datetime(2025, 1, 31, 9, 30),
+            quantity=10 * 100_000_000,
+            price=100,
+            trade_currency=Currency.USD,
+        ),
+    ]
+    interactor, *_ = _patch_analytics_deps(
+        monkeypatch, trades=trades, assets={cash_asset.id: cash_asset}
+    )
+
+    [holding] = await interactor.get_holdings(portfolio.id)
+
+    assert holding["market_value"] == 110.0
+    assert holding["cost_basis"] == 100.0
+    assert holding["total_return"] == 10.0
+    assert holding["total_return_percent"] == 10.0
+
+
+@pytest.mark.asyncio
+async def test_dividend_increases_stock_total_return_without_changing_quantity(
+    monkeypatch,
+):
+    portfolio = Portfolio(
+        id=uuid4(), user_id=uuid4(), name="Core", base_currency=Currency.USD
+    )
+    asset = Asset(
+        id=uuid4(),
+        ticker="ACME",
+        name="Acme",
+        asset_class=AssetClass.STOCK,
+        currency=Currency.USD,
+    )
+    trades = [
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=asset.id,
+            ticker="ACME",
+            trade_type=TradeType.BUY,
+            trade_date=datetime(2025, 1, 1, 9, 30),
+            quantity=100_000_000,
+            price=10000,
+            trade_currency=Currency.USD,
+        ),
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=asset.id,
+            ticker="ACME",
+            trade_type=TradeType.DIVIDEND,
+            trade_date=datetime(2025, 1, 31, 9, 30),
+            quantity=100_000_000,
+            price=1000,
+            trade_currency=Currency.USD,
+        ),
+    ]
+    interactor, *_ = _patch_analytics_deps(
+        monkeypatch,
+        trades=trades,
+        assets={asset.id: asset},
+        latest={asset.id: (date(2025, 1, 31), 10000)},
+    )
+
+    [holding] = await interactor.get_holdings(portfolio.id)
+
+    assert holding["quantity"] == 1.0
+    assert holding["market_value"] == 110.0
+    assert holding["cost_basis"] == 100.0
+    assert holding["total_return"] == 10.0
+
+
+@pytest.mark.asyncio
+async def test_cash_interest_is_included_in_performance_not_external_flows(monkeypatch):
+    portfolio = Portfolio(
+        id=uuid4(), user_id=uuid4(), name="Cash", base_currency=Currency.USD
+    )
+    cash_asset = Asset(
+        id=uuid4(),
+        ticker="CASH",
+        name="Cash",
+        asset_class=AssetClass.CASH,
+        currency=Currency.USD,
+    )
+    trades = [
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=cash_asset.id,
+            ticker="CASH",
+            trade_type=TradeType.BUY,
+            trade_date=datetime(2025, 1, 2, 9, 30),
+            quantity=100 * 100_000_000,
+            price=100,
+            trade_currency=Currency.USD,
+        ),
+        Trade(
+            id=uuid4(),
+            portfolio_id=portfolio.id,
+            asset_id=cash_asset.id,
+            ticker="CASH",
+            trade_type=TradeType.INTEREST,
+            trade_date=datetime(2025, 1, 15, 9, 30),
+            quantity=10 * 100_000_000,
+            price=100,
+            trade_currency=Currency.USD,
+        ),
+    ]
+    interactor, *_ = _patch_analytics_deps(
+        monkeypatch, trades=trades, assets={cash_asset.id: cash_asset}
+    )
+
+    values, flows = await interactor.get_value_series(
+        portfolio.id, [date(2025, 1, 1), date(2025, 1, 31)]
+    )
+    assert values == [0.0, 110.0]
+    assert flows == [(date(2025, 1, 2), 100.0)]
+
+    performance = await interactor.calculate_performance(portfolio.id)
+
+    assert float(performance["twr"]) == 10.0
+
+
+@pytest.mark.asyncio
 @pytest.mark.happy_path
 async def test_calculate_performance_returns_zero_when_no_trades(monkeypatch):
     portfolio = Portfolio(

@@ -157,7 +157,7 @@
             </div>
             <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p class="max-w-xl text-xs text-muted-foreground">
-                    The public page includes your returns, holding and trade symbols, P&amp;L, dividends, and Investor Kind. It omits your name, email, and portfolio names. Anyone with the link can view it.
+                    The public page includes your returns, holding and trade symbols, P&amp;L, dividends, interest, and Investor Kind. It omits your name, email, and portfolio names. Anyone with the link can view it.
                 </p>
                 <Button disabled={loading || publishing} on:click={publish}>
                     {publishing ? "Creating…" : "Create share link"}

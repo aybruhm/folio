@@ -72,6 +72,16 @@ def _trade_day(trade) -> date:
     return trade_date.date() if hasattr(trade_date, "date") else trade_date
 
 
+def _income_amount_int(trade) -> int:
+    gross = (trade.quantity * trade.price) // QUANTITY_SCALE
+    fees = trade.fees or 0
+    if trade.trade_type.value in ("dividend", "interest"):
+        return gross - fees
+    if trade.trade_type.value == "fee":
+        return -(gross + fees)
+    return 0
+
+
 class AnalyticsInteractor(IAnalyticsUseCase):
     def __init__(
         self,
@@ -254,10 +264,13 @@ class AnalyticsInteractor(IAnalyticsUseCase):
                     "asset_id": trade.asset_id,
                     "ticker": trade.ticker,
                     "trades": [],
+                    "income_trades": [],
                 }
 
             if trade.trade_type.value in ("buy", "sell"):
                 holdings_by_asset[trade.ticker]["trades"].append(trade)
+            elif trade.trade_type.value in ("dividend", "interest", "fee"):
+                holdings_by_asset[trade.ticker]["income_trades"].append(trade)
 
         result = []
         for ticker, holding_data in holdings_by_asset.items():
@@ -273,8 +286,19 @@ class AnalyticsInteractor(IAnalyticsUseCase):
 
             if not provider_hint and asset:
                 provider_hint = getattr(asset, "market_data_provider", None)
+
+            income_total_int = 0
+            for trade in holding_data["income_trades"]:
+                income_amount_int = _income_amount_int(trade)
+                income_total_int += await self._convert_amount(
+                    income_amount_int,
+                    trade.trade_currency.value,
+                    self.base_currency.value,
+                )
+
             if is_cash:
                 cash_balance_int = 0  # ×100 — built in base currency
+                principal_balance_int = 0
                 total_invested_int = (
                     0  # sum of all deposits (buys), never reduced by sells
                 )
@@ -287,17 +311,21 @@ class AnalyticsInteractor(IAnalyticsUseCase):
                     )
                     if trade.trade_type.value == "buy":
                         cash_balance_int += converted
+                        principal_balance_int += converted
                         total_invested_int += converted
                     elif trade.trade_type.value == "sell":
                         cash_balance_int -= converted
+                        principal_balance_int -= converted
+
+                cash_balance_int += income_total_int
 
                 if cash_balance_int <= 0:
                     continue
 
-                cost_basis_int = cash_balance_int
+                cost_basis_int = principal_balance_int
                 market_value_int = cash_balance_int
                 current_price_int = 100  # $1.00 equivalent
-                total_return_int = 0
+                total_return_int = market_value_int - cost_basis_int
                 quantity_int = (
                     cash_balance_int * QUANTITY_SCALE // 100
                 )  # at $1, quantity = balance
@@ -335,30 +363,41 @@ class AnalyticsInteractor(IAnalyticsUseCase):
 
                 quantity_int = sum(lot["qty"] for lot in lots)
                 if quantity_int <= 0:
-                    continue
+                    if income_total_int <= 0:
+                        continue
+                    cost_basis_int = 0
+                    current_price_int = 0
+                    market_value_int = income_total_int
+                    total_return_int = income_total_int
+                    total_invested_int = 0
+                else:
+                    # Cost basis is already in base currency
+                    cost_basis_int = sum(lot["cost"] for lot in lots)
 
-                # Cost basis is already in base currency
-                cost_basis_int = sum(lot["cost"] for lot in lots)
+                    # Price comes from the provider in the asset's native currency
+                    price_in_asset_ccy = await self._resolve_price(
+                        holding_data["asset_id"], ticker, provider_hint=provider_hint
+                    )
+                    if price_in_asset_ccy == 0:
+                        latest = await self.price_repo.get_latest(
+                            holding_data["asset_id"]
+                        )
+                        if latest:
+                            price_in_asset_ccy = latest[1]
 
-                # Price comes from the provider in the asset's native currency
-                price_in_asset_ccy = await self._resolve_price(
-                    holding_data["asset_id"], ticker, provider_hint=provider_hint
-                )
-                if price_in_asset_ccy == 0:
-                    latest = await self.price_repo.get_latest(holding_data["asset_id"])
-                    if latest:
-                        price_in_asset_ccy = latest[1]
+                    # Convert price from asset currency to base currency
+                    current_price_int = await self._convert_amount(
+                        price_in_asset_ccy,
+                        asset_currency.value,
+                        self.base_currency.value,
+                    )
 
-                # Convert price from asset currency to base currency
-                current_price_int = await self._convert_amount(
-                    price_in_asset_ccy,
-                    asset_currency.value,
-                    self.base_currency.value,
-                )
-
-                # Market value = qty × price (in base currency)
-                market_value_int = (quantity_int * current_price_int) // QUANTITY_SCALE
-                total_return_int = market_value_int - cost_basis_int
+                    # Market value includes income retained in the portfolio.
+                    market_value_int = (
+                        (quantity_int * current_price_int) // QUANTITY_SCALE
+                        + income_total_int
+                    )
+                    total_return_int = market_value_int - cost_basis_int
 
             result.append(
                 {
@@ -607,6 +646,7 @@ class AnalyticsInteractor(IAnalyticsUseCase):
         for sample_date in sample_dates:
             positions: dict = {}
             last_trade_price: dict = {}
+            income_by_ticker: dict[str, int] = {}
 
             for t in trades_sorted:
                 t_date = (
@@ -622,6 +662,16 @@ class AnalyticsInteractor(IAnalyticsUseCase):
                 elif t.trade_type.value == "sell":
                     positions[t.ticker] = positions.get(t.ticker, 0) - t.quantity
                     last_trade_price[t.ticker] = t.price
+                elif t.trade_type.value in ("dividend", "interest", "fee"):
+                    income_amount_int = await self._convert_amount(
+                        _income_amount_int(t),
+                        t.trade_currency.value,
+                        self.base_currency.value,
+                    )
+                    income_by_ticker[t.ticker] = (
+                        income_by_ticker.get(t.ticker, 0) + income_amount_int
+                    )
+                    positions.setdefault(t.ticker, 0)
 
             portfolio_value = 0.0
             for ticker, qty_int in positions.items():
@@ -650,11 +700,13 @@ class AnalyticsInteractor(IAnalyticsUseCase):
                         elif t.trade_type.value == "sell":
                             cash_balance_int -= converted
 
+                    cash_balance_int += income_by_ticker.get(ticker, 0)
                     if cash_balance_int > 0:
                         portfolio_value += cash_balance_int / 100
                     continue
 
                 if qty_int <= 0:
+                    portfolio_value += income_by_ticker.get(ticker, 0) / 100
                     continue
 
                 # Prefer historical price, then fallback to last known trade price,
@@ -672,7 +724,9 @@ class AnalyticsInteractor(IAnalyticsUseCase):
                     asset_ccy.value,
                     self.base_currency.value,
                 )
-                portfolio_value += converted / 100
+                portfolio_value += (
+                    converted + income_by_ticker.get(ticker, 0)
+                ) / 100
 
             values.append(portfolio_value)
 

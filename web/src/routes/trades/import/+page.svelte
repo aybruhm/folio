@@ -26,7 +26,7 @@
             key: "trade_type",
             label: "Trade Type",
             required: true,
-            hint: "buy, sell, dividend, fee",
+            hint: "buy, sell, dividend, interest, fee",
         },
         { key: "trade_date", label: "Trade Date", required: true, hint: "" },
         { key: "quantity", label: "Quantity", required: true, hint: "" },

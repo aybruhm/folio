@@ -73,6 +73,7 @@
             buy: "info",
             sell: "success",
             dividend: "warning",
+            interest: "warning",
             fee: "danger",
         };
         return variants[type] || "default";
