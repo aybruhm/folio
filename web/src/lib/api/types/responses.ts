@@ -157,6 +157,62 @@ export interface BenchmarkComparisonResponse {
     series: { date: string; portfolio: number; benchmark: number }[];
 }
 
+export interface EoyWrapSnapshot {
+    year: number;
+    start_date: string;
+    end_date: string;
+    year_complete: boolean;
+    currency: string;
+    returns: {
+        portfolio_pct: number;
+        benchmark_pct: number;
+        excess_pct: number;
+    };
+    benchmark: {
+        ticker: string;
+        name: string;
+        return_pct: number;
+    };
+    mvp: {
+        ticker: string;
+        name: string;
+        contribution: number;
+    } | null;
+    best_trade: {
+        ticker: string;
+        date: string;
+        pnl: number;
+    } | null;
+    worst_trade: {
+        ticker: string;
+        date: string;
+        pnl: number;
+    } | null;
+    dividends: { ticker: string; amount: number }[];
+    investor_kind: {
+        kind: string;
+        label: string;
+        description: string;
+    };
+}
+
+export interface CreateEoyWrapResponse {
+    id: string;
+    token: string;
+    year: number;
+    created_at: string;
+    snapshot: EoyWrapSnapshot;
+}
+
+export interface EoyWrapRecord {
+    id: string;
+    year: number;
+    created_at: string;
+    revoked: boolean;
+    benchmark: string;
+    currency: string;
+}
+
 export interface AddBenchmarkResponse {
     data: Benchmark;
 }

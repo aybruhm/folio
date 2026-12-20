@@ -142,7 +142,6 @@ export default defineConfig({
                 changeOrigin: true,
             },
         },
-        allowedHosts: ["situated-enjoyably-omen.ngrok-free.dev"],
         hmr: {
             host: "localhost",
             port: 3000,

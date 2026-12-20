@@ -458,9 +458,7 @@ class AnalyticsInteractor(IAnalyticsUseCase):
         When the last date is today it is today's live holdings value, matching
         the dashboard, instead of the last stored price.
         """
-        trades, _ = await self.trade_repo.list_by_portfolio(
-            portfolio_id, skip=0, limit=10000
-        )
+        trades = await self._list_all_portfolio_trades(portfolio_id)
         if not trades or not dates:
             return None
 
@@ -475,6 +473,18 @@ class AnalyticsInteractor(IAnalyticsUseCase):
             if d <= dates[-1]
         ]
         return values, flows
+
+    async def _list_all_portfolio_trades(self, portfolio_id: UUID) -> list:
+        trades = []
+        skip = 0
+        while True:
+            batch, total = await self.trade_repo.list_by_portfolio(
+                portfolio_id, skip=skip, limit=10000
+            )
+            trades.extend(batch)
+            skip += len(batch)
+            if not batch or skip >= total:
+                return trades
 
     async def calculate_performance(
         self,

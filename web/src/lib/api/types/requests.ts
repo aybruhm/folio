@@ -135,6 +135,12 @@ export interface BenchmarkComparisonQuery {
     provider?: BenchmarkProvider | null;
 }
 
+export interface CreateEoyWrapRequest {
+    year: number;
+    benchmark: string;
+    currency: string;
+}
+
 export interface AddBenchmarkQuery {
     ticker: string;
     name: string;

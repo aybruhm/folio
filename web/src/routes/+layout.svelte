@@ -33,8 +33,12 @@
         );
     }
 
+    function isPublicWrapRoute() {
+        return /^\/wrap\/[A-Za-z0-9_-]{40,100}$/.test(page.url.pathname);
+    }
+
     onMount(async () => {
-        if (!isAuthRoute()) {
+        if (!isAuthRoute() && !isPublicWrapRoute()) {
             initializeAuthStore();
             if (navigator.onLine && "serviceWorker" in navigator) {
                 syncQueuedData();
@@ -50,7 +54,7 @@
         applyTheme();
 
         portfolioController = new PortfolioController(api.getInstance());
-        if (!isAuthRoute()) {
+        if (!isAuthRoute() && !isPublicWrapRoute()) {
             await refreshSession();
             await loadPortfolios();
         }
@@ -83,7 +87,11 @@
         if (isAuthRoute()) {
             // Signed out, or about to sign in as someone else.
             portfoliosLoaded = false;
-        } else if (!portfoliosLoaded && portfolioController) {
+        } else if (
+            !isPublicWrapRoute() &&
+            !portfoliosLoaded &&
+            portfolioController
+        ) {
             void loadPortfolios();
         }
     });
@@ -110,7 +118,7 @@
 </script>
 
 
-{#if isAuthRoute()}
+{#if isAuthRoute() || isPublicWrapRoute()}
     <slot></slot>
 {:else}
     <div class="flex h-screen flex-col text-foreground">
